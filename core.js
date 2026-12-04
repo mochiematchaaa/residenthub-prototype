@@ -897,7 +897,7 @@ function renderForgot() {
     authPage("Forgot password", "CITY RESIDENCES CONDOMINIUM CORP.",
       '<p style="font-size:13px;color:var(--muted);line-height:1.55;margin:0;text-align:center">' +
       (sent ? "If that email belongs to an account, we sent a code by " + chanName(chan) + ". The code expires in 10 minutes."
-        : "Choose how to get a code. It is sent to the email or mobile number on file for your account, so nobody else can take it over.") + "</p>" +
+        : "Choose how to get a code. It is sent to the " + (opts.smsReady ? "email or mobile number" : "email address") + " on file for your account, so nobody else can take it over.") + "</p>" +
       authErr("fErr", err) +
       fieldHtml("Email of your account", "email", "email", 'value="' + esc(email) + '"' + (sent ? " readonly" : "")) +
       (sent ? fieldHtml("6-digit code (" + chanName(chan) + ")", "code", "text", 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
@@ -906,7 +906,7 @@ function renderForgot() {
         '<button class="btn" type="button" id="fOther">Send it another way</button>'
         : chanHtml(opts, chan) + (firstChan(opts) ? "" : '<div class="formerr">Sending codes is not set up yet. Please contact the administration office.</div>') +
           '<button class="btn primary" type="submit"' + (firstChan(opts) ? "" : " disabled") + '>Send the code</button>') +
-      '<p style="font-size:12px;color:var(--muted);text-align:center;margin:4px 0 0">No code arrived, or your mobile number changed? Contact the administration office.</p>' +
+      '<p style="font-size:12px;color:var(--muted);text-align:center;margin:4px 0 0">No code arrived, or your ' + (opts.smsReady ? "email or mobile number" : "email address") + ' changed? Contact the administration office.</p>' +
       '<div class="' + AUTH.links + '"><button type="button" class="linklike" id="fBack">&larr; Back to sign in</button></div>');
     bindPwToggles($("#authForm"));
     if (sent) bindRules($("#authForm [name=pw]"), $("#authForm [data-rules]"));

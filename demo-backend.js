@@ -769,7 +769,7 @@
             }
             if (name === "verify-contact") {
               var me = cur();
-              if (b.action === "options") return ok({ email: "ma***@test.com", phone: "+6391*****112", emailReady: !window.__noEmail, smsReady: !window.__noSms });
+              if (b.action === "options") return ok({ email: "ma***@test.com", phone: "+6391*****112", emailReady: !window.__noEmail, smsReady: false });   /* codes go by email only; SMS is a future addition */
               if (b.action === "send") { window.__sent = (window.__sent || []).concat(b.channel); return ok({ channel: b.channel, email: "ma***@test.com", phone: "+6391*****112", cooldown: 60 }); }
               if (b.action === "check") { if (b.code === "111111") { me.profile.contact_verified_at = new Date().toISOString(); save(); return ok({ verified: true }); } return bad("That code is not correct."); }
             }
