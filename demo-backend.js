@@ -421,7 +421,10 @@
     var ACT = [["Payment recorded, ", "Finance"], ["Booking approved, ", "Facilities"], ["Booking denied, ", "Facilities"], ["Account created for ", "Access"], ["Unit usage declaration received, ", "Units"], ["Grievance in progress: ", "Requests"], ["Parking rented to ", "Parking"]];
     var TITLES = ["Announcement published: Water interruption this Saturday", "Expense added: Security guards - monthly contract", "Event added: Community clean-up drive", "Poll created: Should the lobby be repainted this year?", "Charge posted to every occupied unit: October dues", "Amenity updated: Gym", "Document uploaded: Parking policy", "Settings updated: payment methods"];
     var acts = [];
-    for (var a = 0; a < 40; a++) { var t = pick(ACT), au = pick(withAcc); acts.push([t[0] + au.label, t[1], a * 0.35 + rnd() * 0.3]); }
+    /* the sample keeps only eight units, so the log entries are made for those units (otherwise most of them would be dropped) */
+    var logUnits = withAcc.filter(function (u) { return ["Unit 1A", "Unit 1B", "Unit 1C", "Unit 2A", "Unit 2B", "Unit 2C", "Unit 3A", "Unit 3B"].indexOf(u.label) >= 0; });
+    if (!logUnits.length) logUnits = withAcc;
+    for (var a = 0; a < 70; a++) { var t = pick(ACT), au = pick(logUnits); acts.push([t[0] + au.label, t[1], a * 0.4 + rnd() * 0.3]); }
     TITLES.forEach(function (ttl, k) { acts.push([ttl, ttl.split(" ")[0] === "Announcement" ? "Announcements" : ttl.split(" ")[0] === "Expense" ? "Expenses" : ttl.split(" ")[0] === "Event" ? "Events" : ttl.split(" ")[0] === "Poll" ? "Polls" : ttl.split(" ")[0] === "Charge" ? "Finance" : ttl.split(" ")[0] === "Amenity" ? "Facilities" : ttl.split(" ")[0] === "Document" ? "Documents" : "Settings", 1 + k * 1.6]); });
     /* a few things the demo resident (Unit 3B) did, so the Resident filter of the activity log shows something. They go in first so the small sample keeps them. */
     var r3b = U.filter(function (u) { return u.label === "Unit 3B"; })[0], r3bName = r3b ? r3b.person : "Resident";
@@ -430,6 +433,16 @@
      ["Requested a booking: Function Hall", "Facilities", 2.6, { a: "create", k: "booking", l: "Function Hall (Unit 3B)" }]].forEach(function (x) {
       var at = Date.now() - Math.round(x[2] * 86400000);
       R("activity", at, "__admin", { title: x[0], area: x[1], at: at, by: r3bName, role: "resident", unit: "Unit 3B", recs: [x[3]] });
+    });
+    /* a few edits with real field changes, so the "changes · details" part of recent entries has something to show */
+    [["Dues rate changed", "Settings", 0.2, { a: "update", k: "setting", l: "Dues rate", ch: [["rate", "85", "90"]] }],
+     ["Expense edited: Security guards - monthly contract", "Expenses", 0.9, { a: "update", k: "expense", l: "Security guards - monthly contract", ch: [["amount", "48000", "50000"], ["note", "—", "Rate increase from January"]] }],
+     ["Booking approved, Unit 2A (Function Hall)", "Facilities", 1.6, { a: "update", k: "booking", l: "Function Hall (Unit 2A)", ch: [["status", "Pending", "Approved"]] }],
+     ["Parking rate updated", "Settings", 3.1, { a: "update", k: "setting", l: "Parking rate", ch: [["rate", "1500", "1600"]] }],
+     ["Complaint marked resolved, Unit 1C", "Complaints", 4.4, { a: "update", k: "grievance", l: "Noise from the unit above (Unit 1C)", ch: [["status", "In progress", "Resolved"]] }],
+     ["Unit status set to owner-occupied, Unit 2B", "Units", 5.7, { a: "update", k: "unit", l: "Unit 2B", ch: [["usage", "Short-term rental", "Owner-occupied"]] }]].forEach(function (x) {
+      var at = Date.now() - Math.round(x[2] * 86400000) - ri(0, 3600000);
+      R("activity", at, "__admin", { title: x[0], area: x[1], at: at, by: "Administrator", role: "admin", recs: [x[3]], nrecs: 1 });
     });
     acts.forEach(function (x) {
       var at = Date.now() - Math.round(x[2] * 86400000) - ri(0, 3600000);
@@ -442,7 +455,7 @@
       /* The sample is kept small on purpose, so every list fits on one screen: 8 units (Unit 3B is the resident, Unit 2C has a
          payment waiting) and only a few records of each other kind. */
       var KEEP = ["Unit 1A", "Unit 1B", "Unit 1C", "Unit 2A", "Unit 2B", "Unit 2C", "Unit 3A", "Unit 3B"];
-      var CAP = { expense: 10, announcement: 4, event: 3, poll: 2, mtask: 5, doc: 4, activity: 12 }, taken = {};
+      var CAP = { expense: 10, announcement: 4, event: 3, poll: 2, mtask: 5, doc: 4, activity: 80 }, taken = {};
       var keepPoll = {}, keepEvent = {}, freeSlots = 0, waiting = 0;
       recs = recs.filter(function (r) {
         var k = r.kind, v = r.value || {};
