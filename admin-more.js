@@ -1649,40 +1649,51 @@ function logField(k) { return String(k).replace(/([A-Z])/g, " $1").replace(/_/g,
 function logRows() {
   var all = newest(list("activity")), q = (state.logQ || "").trim().toLowerCase(), now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
   var from = state.logRange === "today" ? d0.getTime() : state.logRange === "7" ? now - 7 * 86400000 : state.logRange === "30" ? now - 30 * 86400000 : 0;
-  return { all: all, rows: all.filter(function (r) {
+  var srt = state.logSort || "new", cmp = { old: function (x, y) { return Number(x.v.at) - Number(y.v.at); }, area: function (x, y) { return String(x.v.area || "").localeCompare(String(y.v.area || "")) || Number(y.v.at) - Number(x.v.at); }, who: function (x, y) { return String(x.v.by || "").localeCompare(String(y.v.by || "")) || Number(y.v.at) - Number(x.v.at); } }[srt];
+  return { all: all, rows: (cmp ? all.slice().sort(cmp) : all).filter(function (r) {
     var v = r.v;
     if (from && Number(v.at) < from) return false;
     if (state.logArea && state.logArea !== "all" && (v.area || "") !== state.logArea) return false;
     if (state.logWho && state.logWho !== "all" && (v.role || "admin") !== state.logWho) return false;   // entries from before roles were recorded are administrator actions
     if (!q) return true;
-    return (v.title + " " + (v.area || "") + " " + (v.by || "") + " " + (v.unit || "") + " " + (v.recs || []).map(function (x) { return x.l + " " + (x.ch || []).map(function (c) { return c.join(" "); }).join(" "); }).join(" ")).toLowerCase().indexOf(q) >= 0;
+    return (v.title + " " + (v.area || "") + " " + (v.by || "") + " " + (v.unit || "") + " " + logRecs(v).map(function (x) { return x.l + " " + x.ch.map(function (c) { return c.join(" "); }).join(" "); }).join(" ")).toLowerCase().indexOf(q) >= 0;
   }) };
 }
-// The "what changed" part of one entry.
+// How many days an entry stays "recent". Older entries are kept as plain data (when, who, what) without the field-by-field detail.
+var LOG_RECENT_DAYS = 7;
+// The changes of one entry that a person made (system-filled fields are left out; so is an "Added" line that has no detail of its own).
+function logRecs(v) {
+  return (v.recs || []).map(function (x) {
+    return { a: x.a, k: x.k, l: x.l, ch: (x.ch || []).filter(function (c) { return auditKeep(c[0]); }) };
+  }).filter(function (x) { return x.a !== "update" || x.ch.length; });
+}
+// The "what changed" part of one entry. Only recent entries get it, and only when there is a real field change to show.
 function logChanges(v) {
-  var recs = v.recs || []; if (!recs.length) return "";
+  if (Date.now() - Number(v.at) > LOG_RECENT_DAYS * 86400000) return "";
+  var recs = logRecs(v).filter(function (x) { return x.ch.length; }); if (!recs.length) return "";
   var lines = recs.map(function (x) {
     var verb = x.a === "create" ? "Added" : x.a === "delete" ? "Removed" : "Changed", nm = AUDIT_KIND[x.k] || x.k;
-    return '<li><b>' + verb + " " + esc(nm) + ":</b> " + esc(x.l) + ((x.ch || []).length ? "<ul>" + x.ch.map(function (c) { return "<li>" + esc(logField(c[0])) + ': <s>' + esc(c[1]) + "</s> <i>→</i> <b>" + esc(c[2]) + "</b></li>"; }).join("") + "</ul>" : "") + "</li>";
+    return '<li><b>' + verb + " " + esc(nm) + ":</b> " + esc(x.l) + "<ul>" + x.ch.map(function (c) { return "<li>" + esc(logField(c[0])) + ': <s>' + esc(c[1]) + "</s> <i>→</i> <b>" + esc(c[2]) + "</b></li>"; }).join("") + "</ul></li>";
   }).join("");
-  var n = Number(v.nrecs) || recs.length, nc = recs.reduce(function (t, x) { return t + (x.ch || []).length; }, 0);
-  return '<details class="aud-d"><summary>' + (nc ? nc + " change" + (nc === 1 ? "" : "s") + " recorded" : n + " record" + (n === 1 ? "" : "s")) + '</summary><ul class="aud-l">' + lines + (n > recs.length ? "<li>and " + (n - recs.length) + " more</li>" : "") + "</ul></details>";
+  var nc = recs.reduce(function (t, x) { return t + x.ch.length; }, 0);
+  return '<details class="aud-d"><summary>' + nc + " change" + (nc === 1 ? "" : "s") + ' · details</summary><ul class="aud-l">' + lines + "</ul></details>";
 }
 // PAGE: Activity log. Who did what and what changed, newest first. Entries are only ever added; this page cannot edit or delete them.
 function viewLog() {
   var d = logRows(), all = d.all, rows = d.rows, pages = Math.max(1, Math.ceil(rows.length / LOG_PAGE));
   var page = Math.min(Math.max(0, state.logPage || 0), pages - 1), now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
   var cnt = function (ms) { return all.filter(function (r) { return Number(r.v.at) >= ms; }).length; };
-  var rg = state.logRange || "all", go = function (k) { return "set({logRange:'" + k + "',logPage:0})"; };
+  var rg = state.logRange || "7", go = function (k) { return "set({logRange:'" + k + "',logPage:0})"; };
   var tiles = '<div class="stat-row">' + statBtn(cnt(d0.getTime()), "Today", "", rg === "today", go("today")) + statBtn(cnt(now - 7 * 86400000), "Last 7 days", "", rg === "7", go("7")) + statBtn(cnt(now - 30 * 86400000), "Last 30 days", "", rg === "30", go("30")) + statBtn(all.length, "All entries", "", rg === "all", go("all")) + "</div>";
   var areas = [];
   all.forEach(function (r) { var a = r.v.area || ""; if (a && areas.indexOf(a) < 0) areas.push(a); });
   areas.sort();
   var sel = function (key, label, val, opts) { return '<select class="fin-kind" aria-label="' + label + '" onchange="set({' + key + ':this.value,logPage:0})"><option value="all">' + label + '</option>' + opts.map(function (o) { return '<option value="' + escAttr(o) + '"' + (val === o ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>"; };
-  var active = (state.logQ || "").trim() || (state.logArea && state.logArea !== "all") || (state.logWho && state.logWho !== "all") || rg !== "all";
+  var active = (state.logQ || "").trim() || (state.logArea && state.logArea !== "all") || (state.logWho && state.logWho !== "all") || rg !== "7" || (state.logSort && state.logSort !== "new");
   var bar = '<div class="filters aud-bar"><input type="search" id="logSearchInput" class="fin-search" value="' + escAttr(state.logQ || "") + '" oninput="set({logQ:this.value,logPage:0})" placeholder="Search who, what or which record..." autocomplete="off" style="margin-left:0">' +
     sel("logArea", "All areas", state.logArea, areas) + '<select class="fin-kind" aria-label="All roles" onchange="set({logWho:this.value,logPage:0})"><option value="all">All roles</option><option value="admin"' + (state.logWho === "admin" ? " selected" : "") + '>Administrator</option><option value="resident"' + (state.logWho === "resident" ? " selected" : "") + ">Resident</option></select>" +
-    (active ? '<button class="btn" onclick="set({logQ:\'\',logArea:\'all\',logWho:\'all\',logRange:\'all\',logPage:0})">Clear filters</button>' : "") +
+    '<select class="fin-kind" aria-label="Sort by" onchange="set({logSort:this.value,logPage:0})">' + [["new", "Sort: Newest first"], ["old", "Sort: Oldest first"], ["area", "Sort: Area"], ["who", "Sort: Person"]].map(function (o) { return '<option value="' + o[0] + '"' + ((state.logSort || "new") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
+    (active ? '<button class="btn" onclick="set({logQ:\'\',logArea:\'all\',logWho:\'all\',logRange:\'7\',logSort:\'new\',logPage:0})">Clear filters</button>' : "") +
     '<span class="hint" style="margin:0 0 0 auto">' + rows.length + " of " + all.length + ' entries</span><button class="btn" onclick="exportLog()">Export to Excel (.csv)</button></div>';
   var body = rows.slice(page * LOG_PAGE, (page + 1) * LOG_PAGE).map(function (r) {
     var v = r.v, dt = new Date(Number(v.at)), by = v.by;
@@ -1690,13 +1701,13 @@ function viewLog() {
     return '<tr><td class="nw"><b>' + esc(dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })) + '</b><div class="cell-sub">' + esc(dt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })) + "</div></td><td>" + who + "</td><td>" + esc(v.title) + logChanges(v) + '</td><td class="nw"><span class="chip">' + esc(v.area || "—") + "</span></td></tr>";
   });
   return tiles + '<div class="card" style="padding:0;overflow:hidden">' + bar + tableRows(body, ["WHEN", "WHO", "WHAT HAPPENED", "AREA"], all.length ? "No entry matches the filters." : "Nothing has been recorded yet.") + (rows.length > LOG_PAGE ? pagerHtml(rows.length, page, LOG_PAGE, "goLogPage") : "") +
-    '<div class="aud-foot">Every change to the data is recorded here automatically, with who made it. Entries can only be added, never edited or deleted from the system.</div></div>';
+    '<div class="aud-foot">Every change to the data is recorded here automatically, with who made it. Entries can only be added, never edited or deleted from the system. Showing the last 7 days by default; older entries stay on record (pick \"Last 30 days\" or \"All entries\", or export to Excel).</div></div>';
 }
 // Downloads the activity log as CSV (with the current filters).
 function exportLog() {
   exportCSV("activity-log.csv", ["When", "Who", "Role", "Unit", "Area", "What happened", "Changes"], logRows().rows.map(function (r) {
     var v = r.v;
-    return [new Date(Number(v.at)).toLocaleString(), v.by || "Not recorded", v.role || "", v.unit || "", v.area || "", v.title, (v.recs || []).map(function (x) { return (x.a || "") + " " + (AUDIT_KIND[x.k] || x.k) + " " + x.l + ((x.ch || []).length ? ": " + x.ch.map(function (c) { return logField(c[0]) + " " + c[1] + " -> " + c[2]; }).join("; ") : ""); }).join(" | ")];
+    return [new Date(Number(v.at)).toLocaleString(), v.by || "Not recorded", v.role || "", v.unit || "", v.area || "", v.title, logRecs(v).map(function (x) { return (x.a || "") + " " + (AUDIT_KIND[x.k] || x.k) + " " + x.l + (x.ch.length ? ": " + x.ch.map(function (c) { return logField(c[0]) + " " + c[1] + " -> " + c[2]; }).join("; ") : ""); }).join(" | ")];
   }));
 }
 

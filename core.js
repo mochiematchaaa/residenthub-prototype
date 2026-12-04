@@ -337,13 +337,17 @@ function auditLabel(kind, id, v) {
   t = String(t).replace(/\s+/g, " ").slice(0, 70);
   return t + (v.unit && kind !== "setting" && t.indexOf(v.unit) < 0 ? " (" + v.unit + ")" : "");
 }
+// Fields the system fills in by itself (ids, timestamps, reminder counters, the message text) are not "changes" a person made, so the log never lists them.
+function auditKeep(k) {
+  return !/^(id|at|image|img|photo|pw|password|html|titleHtml|descHtml|payImg|proofImage)$/i.test(k) && !/(^|[a-z])(Id|At|On|Auto|For|Of)$/.test(k) && !/^(reminders|remindMsg|late_?fee\w*|checkedAt)$/i.test(k);
+}
 function auditShow(v) { if (v == null || v === "") return "—"; if (typeof v === "object") v = JSON.stringify(v); v = String(v); if (v.indexOf("data:") === 0) return "(image)"; return v.length > 70 ? v.slice(0, 67) + "…" : v; }
 // The fields that changed: [[field, before, after], ...]. Pictures, passwords and long formatted text are left out.
 function auditDiff(a, b) {
   var out = [], keys = {};
   Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
   Object.keys(keys).forEach(function (k) {
-    if (/^(id|at|image|img|photo|pw|password|html|titleHtml|descHtml|payImg|proofImage)$/i.test(k)) return;
+    if (!auditKeep(k)) return;
     var x = a ? a[k] : undefined, y = b ? b[k] : undefined;
     if (JSON.stringify(x) !== JSON.stringify(y)) out.push([k, auditShow(x), auditShow(y)]);
   });
