@@ -421,9 +421,8 @@
     var ACT = [["Payment recorded, ", "Finance"], ["Booking approved, ", "Facilities"], ["Booking denied, ", "Facilities"], ["Account created for ", "Access"], ["Unit usage declaration received, ", "Units"], ["Grievance in progress: ", "Requests"], ["Parking rented to ", "Parking"]];
     var TITLES = ["Announcement published: Water interruption this Saturday", "Expense added: Security guards - monthly contract", "Event added: Community clean-up drive", "Poll created: Should the lobby be repainted this year?", "Charge posted to every occupied unit: October dues", "Amenity updated: Gym", "Document uploaded: Parking policy", "Settings updated: payment methods"];
     var acts = [];
-    /* the sample keeps only eight units, so the log entries are made for those units (otherwise most of them would be dropped) */
-    var logUnits = withAcc.filter(function (u) { return ["Unit 1A", "Unit 1B", "Unit 1C", "Unit 2A", "Unit 2B", "Unit 2C", "Unit 3A", "Unit 3B"].indexOf(u.label) >= 0; });
-    if (!logUnits.length) logUnits = withAcc;
+    /* log entries are made for the units that have an account */
+    var logUnits = withAcc;
     for (var a = 0; a < 70; a++) { var t = pick(ACT), au = pick(logUnits); acts.push([t[0] + au.label, t[1], a * 0.4 + rnd() * 0.3]); }
     TITLES.forEach(function (ttl, k) { acts.push([ttl, ttl.split(" ")[0] === "Announcement" ? "Announcements" : ttl.split(" ")[0] === "Expense" ? "Expenses" : ttl.split(" ")[0] === "Event" ? "Events" : ttl.split(" ")[0] === "Poll" ? "Polls" : ttl.split(" ")[0] === "Charge" ? "Finance" : ttl.split(" ")[0] === "Amenity" ? "Facilities" : ttl.split(" ")[0] === "Document" ? "Documents" : "Settings", 1 + k * 1.6]); });
     /* a few things the demo resident (Unit 3B) did, so the Resident filter of the activity log shows something. They go in first so the small sample keeps them. */
@@ -471,15 +470,16 @@
       /* The sample is kept small on purpose, so every list fits on one screen: 8 units (Unit 3B is the resident, Unit 2C has a
          payment waiting) and only a few records of each other kind. */
       var KEEP = ["Unit 1A", "Unit 1B", "Unit 1C", "Unit 2A", "Unit 2B", "Unit 2C", "Unit 3A", "Unit 3B"];
-      var CAP = { expense: 10, announcement: 4, event: 3, poll: 2, mtask: 5, doc: 4, activity: 120 }, taken = {};
+      withAcc.forEach(function (u) { if (KEEP.indexOf(u.label) < 0) KEEP.push(u.label); });   /* every unit that has an account, so each list has real examples */
+      var CAP = { expense: 24, announcement: 8, event: 5, poll: 4, mtask: 12, doc: 8, activity: 120 }, taken = {}, pendBook = 0;
       var keepPoll = {}, keepEvent = {}, freeSlots = 0, waiting = 0;
       recs = recs.filter(function (r) {
         var k = r.kind, v = r.value || {};
         if (k === "unit" || k === "due" || k === "payment") return KEEP.indexOf(r.unit) >= 0;
-        if (k === "proof") return v.status === "Pending" ? !(waiting++) : KEEP.indexOf(r.unit) >= 0;   /* only one payment waits for the office */
+        if (k === "proof") return KEEP.indexOf(r.unit) >= 0 && (v.status !== "Pending" || ++waiting <= 5);   /* a few payments wait for the office */
         if (k === "grievance") return KEEP.indexOf(r.unit) >= 0 && r.unit !== "Unit 3B";   /* 3B starts with none, so the resident can send one */
-        if (k === "booking") return KEEP.indexOf(r.unit) >= 0 && v.status !== "Pending";
-        if (k === "request") return false;
+        if (k === "booking") return KEEP.indexOf(r.unit) >= 0 && (v.status !== "Pending" || (r.unit !== "Unit 3B" && ++pendBook <= 3));   /* a few requests wait for approval; 3B (the resident) starts with none */
+        if (k === "request") return KEEP.indexOf(r.unit) >= 0;
         if (k === "slot") { if (v.unit) return KEEP.indexOf(v.unit) >= 0; return ++freeSlots <= 6; }
         if (k === "vote" || k === "rsvp") return KEEP.indexOf(r.unit) >= 0;
         if (k === "activity") { var m = /Unit \d+[A-C]/.exec(v.title || ""); if (m && KEEP.indexOf(m[0]) < 0) return false; }
@@ -496,9 +496,11 @@
         return true;
       });
       users = users.filter(function (u) { return u.id === "demo-admin" || !u.profile.unit || KEEP.indexOf(u.profile.unit) >= 0; });
-      /* the one payment waiting for the office: Unit 2C, bank transfer (the resident form's first choice), with a reference number the demo can reuse to show the duplicate flag */
+      /* the first payment waiting for the office: Unit 2C, bank transfer (the resident form's first choice), with a reference number the demo can reuse to show the duplicate flag */
+      var scenarioDone = false;
       recs.forEach(function (r) {
-        if (r.kind === "proof" && r.value.status === "Pending") {
+        if (r.kind === "proof" && r.value.status === "Pending" && !r.value.slot && !scenarioDone) {
+          scenarioDone = true;
           r.unit = "Unit 2C";
           r.value.unit = "Unit 2C"; r.value.payer = "Torres Household"; r.value.forText = "Association dues - November 2026";
           r.value.method = "Bank transfer"; r.value.reference = "BT2026110301"; r.value.amount = 3000; delete r.value.slot;
