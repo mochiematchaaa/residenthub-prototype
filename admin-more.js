@@ -1648,15 +1648,11 @@ function logField(k) { return String(k).replace(/([A-Z])/g, " $1").replace(/_/g,
 // The entries of the activity log that pass the filters on the page.
 function logRows() {
   var all = newest(list("activity")), q = (state.logQ || "").trim().toLowerCase(), now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  var from = state.logRange === "today" ? d0.getTime() : state.logRange === "7" ? now - 7 * 86400000 : state.logRange === "30" ? now - 30 * 86400000 : 0, to = 0;
-  /* a date picked by hand (From / To) replaces the quick "Last 7 days" style range */
-  var pf = state.logFrom ? new Date(state.logFrom + "T00:00:00").getTime() : 0, pt = state.logTo ? new Date(state.logTo + "T23:59:59.999").getTime() : 0;
-  if (pf || pt) { from = pf; to = pt; }
+  var from = state.logRange === "today" ? d0.getTime() : state.logRange === "7" ? now - 7 * 86400000 : state.logRange === "30" ? now - 30 * 86400000 : 0;
   var srt = state.logSort || "new", cmp = { old: function (x, y) { return Number(x.v.at) - Number(y.v.at); }, area: function (x, y) { return String(x.v.area || "").localeCompare(String(y.v.area || "")) || Number(y.v.at) - Number(x.v.at); }, who: function (x, y) { return String(x.v.by || "").localeCompare(String(y.v.by || "")) || Number(y.v.at) - Number(x.v.at); } }[srt];
   return { all: all, rows: (cmp ? all.slice().sort(cmp) : all).filter(function (r) {
     var v = r.v;
     if (from && Number(v.at) < from) return false;
-    if (to && Number(v.at) > to) return false;
     if (state.logArea && state.logArea !== "all" && (v.area || "") !== state.logArea) return false;
     if (state.logWho && state.logWho !== "all" && (v.role || "admin") !== state.logWho) return false;   // entries from before roles were recorded are administrator actions
     if (!q) return true;
@@ -1687,19 +1683,17 @@ function viewLog() {
   var d = logRows(), all = d.all, rows = d.rows, pages = Math.max(1, Math.ceil(rows.length / LOG_PAGE));
   var page = Math.min(Math.max(0, state.logPage || 0), pages - 1), now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
   var cnt = function (ms) { return all.filter(function (r) { return Number(r.v.at) >= ms; }).length; };
-  var rg = state.logRange || "7", go = function (k) { return "set({logRange:'" + k + "',logFrom:'',logTo:'',logPage:0})"; }, picked = !!(state.logFrom || state.logTo);
-  var tiles = '<div class="stat-row">' + statBtn(cnt(d0.getTime()), "Today", "", rg === "today" && !picked, go("today")) + statBtn(cnt(now - 7 * 86400000), "Last 7 days", "", rg === "7" && !picked, go("7")) + statBtn(cnt(now - 30 * 86400000), "Last 30 days", "", rg === "30" && !picked, go("30")) + statBtn(all.length, "All entries", "", rg === "all" && !picked, go("all")) + "</div>";
+  var rg = state.logRange || "7", go = function (k) { return "set({logRange:'" + k + "',logPage:0})"; };
+  var tiles = '<div class="stat-row">' + statBtn(cnt(d0.getTime()), "Today", "", rg === "today", go("today")) + statBtn(cnt(now - 7 * 86400000), "Last 7 days", "", rg === "7", go("7")) + statBtn(cnt(now - 30 * 86400000), "Last 30 days", "", rg === "30", go("30")) + statBtn(all.length, "All entries", "", rg === "all", go("all")) + "</div>";
   var areas = [];
   all.forEach(function (r) { var a = r.v.area || ""; if (a && areas.indexOf(a) < 0) areas.push(a); });
   areas.sort();
   var sel = function (key, label, val, opts) { return '<select class="fin-kind" aria-label="' + label + '" onchange="set({' + key + ':this.value,logPage:0})"><option value="all">' + label + '</option>' + opts.map(function (o) { return '<option value="' + escAttr(o) + '"' + (val === o ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>"; };
-  var active = (state.logQ || "").trim() || (state.logArea && state.logArea !== "all") || (state.logWho && state.logWho !== "all") || picked || rg !== "7" || (state.logSort && state.logSort !== "new");
+  var active = (state.logQ || "").trim() || (state.logArea && state.logArea !== "all") || (state.logWho && state.logWho !== "all") || rg !== "7" || (state.logSort && state.logSort !== "new");
   var bar = '<div class="filters aud-bar"><input type="search" id="logSearchInput" class="fin-search" value="' + escAttr(state.logQ || "") + '" oninput="set({logQ:this.value,logPage:0})" placeholder="Search who, what or which record..." autocomplete="off" style="margin-left:0">' +
     sel("logArea", "All areas", state.logArea, areas) + '<select class="fin-kind" aria-label="All roles" onchange="set({logWho:this.value,logPage:0})"><option value="all">All roles</option><option value="admin"' + (state.logWho === "admin" ? " selected" : "") + '>Administrator</option><option value="resident"' + (state.logWho === "resident" ? " selected" : "") + ">Resident</option></select>" +
-    '<label class="aud-date">From <input type="date" value="' + escAttr(state.logFrom || "") + '" max="' + escAttr(state.logTo || "") + '" onchange="set({logFrom:this.value,logPage:0})"></label>' +
-    '<label class="aud-date">To <input type="date" value="' + escAttr(state.logTo || "") + '" min="' + escAttr(state.logFrom || "") + '" onchange="set({logTo:this.value,logPage:0})"></label>' +
-    '<select class="fin-kind" aria-label="Sort by" onchange="set({logSort:this.value,logPage:0})">' + [["new", "Sort by date: newest first"], ["old", "Sort by date: oldest first"], ["area", "Sort by area"], ["who", "Sort by person"]].map(function (o) { return '<option value="' + o[0] + '"' + ((state.logSort || "new") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
-    (active ? '<button class="btn" onclick="set({logQ:\'\',logArea:\'all\',logWho:\'all\',logRange:\'7\',logFrom:\'\',logTo:\'\',logSort:\'new\',logPage:0})">Clear filters</button>' : "") +
+    '<select class="fin-kind" aria-label="Sort by" onchange="set({logSort:this.value,logPage:0})">' + [["new", "Sort: Newest first"], ["old", "Sort: Oldest first"], ["area", "Sort: Area"], ["who", "Sort: Person"]].map(function (o) { return '<option value="' + o[0] + '"' + ((state.logSort || "new") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
+    (active ? '<button class="btn" onclick="set({logQ:\'\',logArea:\'all\',logWho:\'all\',logRange:\'7\',logSort:\'new\',logPage:0})">Clear filters</button>' : "") +
     '<span class="hint" style="margin:0 0 0 auto">' + rows.length + " of " + all.length + ' entries</span><button class="btn" onclick="exportLog()">Export to Excel (.csv)</button></div>';
   var body = rows.slice(page * LOG_PAGE, (page + 1) * LOG_PAGE).map(function (r) {
     var v = r.v, dt = new Date(Number(v.at)), by = v.by;
