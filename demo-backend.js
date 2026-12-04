@@ -444,6 +444,22 @@
       var at = Date.now() - Math.round(x[2] * 86400000) - ri(0, 3600000);
       R("activity", at, "__admin", { title: x[0], area: x[1], at: at, by: "Administrator", role: "admin", recs: [x[3]], nrecs: 1 });
     });
+    /* examples of the two ends of the log: a few from the last hours (with details) and a few from months ago (kept as plain data, so no details dropdown) */
+    [["Payment verified, Unit 2A: Association dues - December 2026", "Finance", 0.03, { a: "update", k: "payment", l: "Association dues - December 2026 (Unit 2A)", ch: [["status", "Pending", "Verified"], ["method", "—", "GCash"]] }],
+     ["Booking approved, Unit 1B (Swimming Pool)", "Facilities", 0.09, { a: "update", k: "booking", l: "Swimming Pool (Unit 1B)", ch: [["status", "Pending", "Approved"]] }],
+     ["Account created for Unit 3A", "Access", 38, { a: "create", k: "unit", l: "Unit 3A" }],
+     ["Expense added: Elevator maintenance", "Expenses", 52, { a: "create", k: "expense", l: "Elevator maintenance" }],
+     ["Charge posted to every occupied unit: September dues", "Finance", 66],
+     ["Dues rate changed", "Settings", 95, { a: "update", k: "setting", l: "Dues rate", ch: [["rate", "80", "85"]] }],
+     ["Announcement published: Fire drill schedule", "Announcements", 120, { a: "create", k: "announcement", l: "Fire drill schedule" }],
+     ["Parking rented to Unit 1B", "Parking", 160],
+     ["Unit status set to owner-occupied, Unit 3A", "Units", 210, { a: "update", k: "unit", l: "Unit 3A", ch: [["usage", "Long-term tenant", "Owner-occupied"]] }],
+     ["Booking approved, Unit 2C (Function Hall)", "Facilities", 260, { a: "update", k: "booking", l: "Function Hall (Unit 2C)", ch: [["status", "Pending", "Approved"]] }]].forEach(function (x) {
+      var at = Date.now() - Math.round(x[2] * 86400000);
+      var v = { title: x[0], area: x[1], at: at, by: "Administrator", role: "admin" };
+      if (x[3]) { v.recs = [x[3]]; v.nrecs = 1; }
+      R("activity", at, "__admin", v);
+    });
     acts.forEach(function (x) {
       var at = Date.now() - Math.round(x[2] * 86400000) - ri(0, 3600000);
       R("activity", at, "__admin", { title: x[0], area: x[1], at: at, by: "Administrator", role: "admin" });
@@ -455,7 +471,7 @@
       /* The sample is kept small on purpose, so every list fits on one screen: 8 units (Unit 3B is the resident, Unit 2C has a
          payment waiting) and only a few records of each other kind. */
       var KEEP = ["Unit 1A", "Unit 1B", "Unit 1C", "Unit 2A", "Unit 2B", "Unit 2C", "Unit 3A", "Unit 3B"];
-      var CAP = { expense: 10, announcement: 4, event: 3, poll: 2, mtask: 5, doc: 4, activity: 80 }, taken = {};
+      var CAP = { expense: 10, announcement: 4, event: 3, poll: 2, mtask: 5, doc: 4, activity: 120 }, taken = {};
       var keepPoll = {}, keepEvent = {}, freeSlots = 0, waiting = 0;
       recs = recs.filter(function (r) {
         var k = r.kind, v = r.value || {};
