@@ -61,7 +61,7 @@ function titles() {
     polls: ["Polls", "Ask residents one or more questions, like a form, and see the answers come in."],
     reports: ["Reports", "See how the building is doing: money, facilities, repairs and residents."],
     parking: ["Parking", "Parking slots, who has one, and requests waiting for approval."],
-    log: ["Activity log", "Who did what and what changed, newest first. Every change to the data is recorded here automatically."],
+    log: ["Activity log", "Who did what and what changed. Every change to the data is recorded here automatically."],
     history: ["Resident profiles", "The record of every unit and resident: details, household, dues, payments, requests and history. Edit a record and the resident sees it on their dashboard."],
     settings: ["Settings", "Set up the building: contacts, house rules and complaint limit, payments and reminders, access and your account."],
     profile: ["My profile", "Your administrator account, recent activity and shortcuts."]
